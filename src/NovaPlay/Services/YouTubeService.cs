@@ -15,7 +15,8 @@ public sealed class YouTubeService
 
     private readonly object _procLock = new();
     private Process? _activeProcess;
-    private bool _hasSelfUpdatedThisSession;
+    private bool _triedStableAutoRepair;
+    private bool _triedNightlyAutoRepair;
 
     public string ToolsDirectory
     {
@@ -88,6 +89,25 @@ public sealed class YouTubeService
         return false;
     }
 
+    private static bool IsLikelyYouTubeChangeError(string details)
+    {
+        if (string.IsNullOrWhiteSpace(details))
+            return false;
+
+        string lower = details.ToLowerInvariant();
+        return lower.Contains("403")
+            || lower.Contains("forbidden")
+            || lower.Contains("unable to extract")
+            || lower.Contains("signature")
+            || lower.Contains("nsig")
+            || lower.Contains("requested format")
+            || lower.Contains("player response")
+            || lower.Contains("js challenge")
+            || lower.Contains("sign in to confirm")
+            || lower.Contains("failed to extract")
+            || lower.Contains("http error 400");
+    }
+
     public void CancelCurrentOperation()
     {
         lock (_procLock)
@@ -121,6 +141,31 @@ public sealed class YouTubeService
             ? $"-4 {jsArgs}--dump-json --no-playlist --no-warnings --encoding utf-8 {targetArg}"
             : $"-4 {jsArgs}--dump-json --flat-playlist --no-warnings --encoding utf-8 {targetArg}";
 
+        var (results, exitCode, errorLines) = await ExecuteSearchOnceAsync(args, ct);
+
+        if (results.Count == 0 && exitCode != 0 && errorLines.Count > 0)
+        {
+            string errMsg = errorLines.Last();
+
+            // Auto-riparazione motore YouTube se la ricerca fallisce per modifiche YouTube
+            if (IsLikelyYouTubeChangeError(errMsg) && await TryAutoRepairEngineAsync(progress: null, ct))
+            {
+                (results, exitCode, errorLines) = await ExecuteSearchOnceAsync(args, ct);
+                if (results.Count > 0)
+                    return results;
+                if (errorLines.Count > 0)
+                    errMsg = errorLines.Last();
+            }
+
+            LogService.LogError("Ricerca YouTube", errMsg);
+            throw new InvalidOperationException("Errore durante la ricerca su YouTube: " + errMsg);
+        }
+
+        return results;
+    }
+
+    private async Task<(List<VideoItem> Items, int ExitCode, List<string> Errors)> ExecuteSearchOnceAsync(string args, CancellationToken ct)
+    {
         var results = new List<VideoItem>();
         var errorLines = new List<string>();
 
@@ -143,21 +188,31 @@ public sealed class YouTubeService
             ct);
 
         ct.ThrowIfCancellationRequested();
-
-        if (results.Count == 0 && exitCode != 0 && errorLines.Count > 0)
-        {
-            string errMsg = errorLines.Last();
-            LogService.LogError("Ricerca YouTube", errMsg);
-            throw new InvalidOperationException("Errore durante la ricerca su YouTube: " + errMsg);
-        }
-
-        return results;
+        return (results, exitCode, errorLines);
     }
 
     public async Task<string> GetPreviewStreamUrlAsync(string videoUrl, CancellationToken ct)
     {
         EnsureYtDlp();
 
+        string? streamUrl = await TryResolvePreviewStreamAsync(videoUrl, ct);
+        if (!string.IsNullOrWhiteSpace(streamUrl))
+            return streamUrl;
+
+        // Auto-riparazione su fallimento anteprima
+        if (await TryAutoRepairEngineAsync(progress: null, ct))
+        {
+            streamUrl = await TryResolvePreviewStreamAsync(videoUrl, ct);
+            if (!string.IsNullOrWhiteSpace(streamUrl))
+                return streamUrl;
+        }
+
+        LogService.LogError("Anteprima", $"Flusso non disponibile per {videoUrl}");
+        throw new InvalidOperationException("Impossibile ottenere il flusso per l'anteprima di questo contenuto.");
+    }
+
+    private async Task<string?> TryResolvePreviewStreamAsync(string videoUrl, CancellationToken ct)
+    {
         string jsArgs = BuildJsRuntimeArgs();
         string argsPrimary =
             $"-4 {jsArgs}--extractor-args \"youtube:player_client=default,-web_embedded\" " +
@@ -173,8 +228,7 @@ public sealed class YouTubeService
         if (!string.IsNullOrWhiteSpace(streamUrl) && streamUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             return streamUrl.Trim();
 
-        LogService.LogError("Anteprima", $"Flusso non disponibile per {videoUrl}");
-        throw new InvalidOperationException("Impossibile ottenere il flusso per l'anteprima di questo contenuto.");
+        return null;
     }
 
     public async Task DownloadAudioAsync(
@@ -292,16 +346,16 @@ public sealed class YouTubeService
 
         string details = lastErrors.Count > 0 ? lastErrors.Last() : $"Codice uscita {lastExitCode}";
 
-        if (details.Contains("403", StringComparison.OrdinalIgnoreCase) && !_hasSelfUpdatedThisSession)
+        // Auto-riparazione a 2 livelli (stabile -> nightly) su qualsiasi errore di cambio YouTube
+        if (IsLikelyYouTubeChangeError(details))
         {
-            _hasSelfUpdatedThisSession = true;
-            LogService.LogInfo("Rilevato HTTP 403: avvio aggiornamento automatico yt-dlp.");
-            progress.Report(new DownloadProgressInfo(0, "Aggiornamento automatico motore YouTube in corso..."));
-            try
+            for (int repairRound = 0; repairRound < 2; repairRound++)
             {
-                await UpdateEngineAsync(ct);
-                progress.Report(new DownloadProgressInfo(0, $"{label}: nuovo tentativo dopo aggiornamento motore..."));
+                bool repaired = await TryAutoRepairEngineAsync(progress, ct);
+                if (!repaired)
+                    break;
 
+                progress.Report(new DownloadProgressInfo(0, $"{label}: nuovo tentativo dopo aggiornamento motore..."));
                 var retryErrors = new List<string>();
                 int retryCode = await RunYtDlpAsync(
                     attemptArgsList[0],
@@ -316,14 +370,6 @@ public sealed class YouTubeService
                 if (retryErrors.Count > 0)
                     details = retryErrors.Last();
             }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                LogService.LogError("Auto-aggiornamento yt-dlp su 403", ex);
-            }
         }
 
         if (!IsDenoAvailable() && details.Contains("403", StringComparison.OrdinalIgnoreCase))
@@ -334,6 +380,55 @@ public sealed class YouTubeService
 
         LogService.LogError(label, details);
         throw new InvalidOperationException($"{label} non riuscito: {details}");
+    }
+
+    private async Task<bool> TryAutoRepairEngineAsync(IProgress<DownloadProgressInfo>? progress, CancellationToken ct)
+    {
+        try
+        {
+            // Livello 1: pulizia cache + aggiornamento canale stabile
+            if (!_triedStableAutoRepair)
+            {
+                _triedStableAutoRepair = true;
+                LogService.LogInfo("Auto-riparazione motore YouTube (livello 1: stabile + pulizia cache)...");
+                progress?.Report(new DownloadProgressInfo(0, "Aggiornamento automatico motore YouTube in corso..."));
+                await ClearCacheQuietlyAsync(ct);
+                await UpdateEngineAsync(ct);
+                return true;
+            }
+
+            // Livello 2: passaggio d'emergenza al canale nightly (fix rapidissimi per modifiche YouTube dell'ultim'ora)
+            if (!_triedNightlyAutoRepair)
+            {
+                _triedNightlyAutoRepair = true;
+                LogService.LogInfo("Auto-riparazione motore YouTube (livello 2: canale nightly)...");
+                progress?.Report(new DownloadProgressInfo(0, "Aggiornamento avanzato motore YouTube (nightly) in corso..."));
+                await ClearCacheQuietlyAsync(ct);
+                await UpdateEngineNightlyAsync(ct);
+                return true;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            LogService.LogError("Auto-riparazione yt-dlp", ex);
+        }
+
+        return false;
+    }
+
+    private async Task ClearCacheQuietlyAsync(CancellationToken ct)
+    {
+        try
+        {
+            await RunYtDlpAsync("--rm-cache-dir", _ => { }, _ => { }, ct);
+        }
+        catch
+        {
+        }
     }
 
     public async Task<string> UpdateEngineAsync(CancellationToken ct)
@@ -352,6 +447,25 @@ public sealed class YouTubeService
             : "Controllo aggiornamento completato.";
 
         LogService.LogInfo($"Aggiornamento yt-dlp: {output.Replace(Environment.NewLine, " | ")}");
+        return output;
+    }
+
+    public async Task<string> UpdateEngineNightlyAsync(CancellationToken ct)
+    {
+        EnsureYtDlp();
+        var lines = new List<string>();
+
+        await RunYtDlpAsync(
+            "--update-to nightly",
+            onStdout: l => { if (!string.IsNullOrWhiteSpace(l)) lines.Add(l.Trim()); },
+            onStderr: l => { if (!string.IsNullOrWhiteSpace(l)) lines.Add(l.Trim()); },
+            ct);
+
+        string output = lines.Count > 0
+            ? string.Join(Environment.NewLine, lines)
+            : "Aggiornamento nightly completato.";
+
+        LogService.LogInfo($"Aggiornamento yt-dlp nightly: {output.Replace(Environment.NewLine, " | ")}");
         return output;
     }
 

@@ -12,8 +12,8 @@
     <RootNamespace>NovaPlay</RootNamespace>
     <Product>NovaPlay</Product>
     <Company>NovAusili - Tecnologie Assistive</Company>
-    <Description>Software Semplificato e Accessibile per la ricerca e il download di Musica e Video</Description>
-    <Version>1.0.0</Version>
+    <Description>Software Accessibile per la ricerca e il download di Musica e Video</Description>
+    <Version>1.0.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>

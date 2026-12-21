@@ -10,6 +10,7 @@ public sealed class PreviewForm : Form
 {
     private readonly string _videoTitle;
     private readonly string _streamUrl;
+    private readonly ThemePalette _palette;
 
     private LibVLC? _libVLC;
     private MediaPlayer? _mediaPlayer;
@@ -30,11 +31,12 @@ public sealed class PreviewForm : Form
     {
         _videoTitle = videoTitle;
         _streamUrl = streamUrl;
+        _palette = settings.GetPalette();
         float scale = Math.Min(settings.GetScaleFactor(), 1.30f);
 
         Text = $"NovaPlay — Anteprima: {videoTitle}";
-        BackColor = Color.FromArgb(20, 20, 20);
-        ForeColor = Color.White;
+        BackColor = _palette.WindowBg;
+        ForeColor = _palette.TextPrimary;
         Size = new Size(940, 640);
         MinimumSize = new Size(780, 500);
         StartPosition = FormStartPosition.CenterParent;
@@ -59,7 +61,7 @@ public sealed class PreviewForm : Form
         {
             Dock = DockStyle.Bottom,
             Height = (int)(116 * scale),
-            BackColor = Color.FromArgb(24, 24, 24),
+            BackColor = _palette.StatusBg,
             Padding = new Padding(12, 8, 12, 10)
         };
 
@@ -67,7 +69,7 @@ public sealed class PreviewForm : Form
         {
             Dock = DockStyle.Top,
             Height = (int)(30 * scale),
-            ForeColor = Color.FromArgb(255, 215, 0),
+            ForeColor = _palette.TextAccent,
             Font = new Font("Segoe UI", 10.5f * scale, FontStyle.Bold),
             Text = $"Caricamento anteprima: {_videoTitle}  |  Frecce Sinistra/Destra sui comandi, Spazio Pausa, Esc Chiudi",
             TextAlign = ContentAlignment.MiddleLeft,
@@ -106,6 +108,7 @@ public sealed class PreviewForm : Form
         for (int i = 0; i < _buttons.Length; i++)
         {
             _buttons[i].TabIndex = i;
+            _buttons[i].ApplyTheme(_palette);
             btnTable.Controls.Add(_buttons[i], i, 0);
         }
 
@@ -212,6 +215,12 @@ public sealed class PreviewForm : Form
         if (keyData == Keys.Escape)
         {
             Close();
+            return true;
+        }
+
+        if (keyData == Keys.Enter && ActiveControl is AccessibleButton activeBtn && activeBtn.Enabled)
+        {
+            activeBtn.PerformClick();
             return true;
         }
 

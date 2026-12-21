@@ -11,7 +11,10 @@ public sealed class SettingsForm : Form
     private readonly AppSettings _working;
     private CancellationTokenSource? _actionCts;
 
+    private Label _lblHeader = null!;
+    private Panel _bottomPanel = null!;
     private AccessibleButton _btnAutoUpdate = null!;
+    private AccessibleButton _btnColorTheme = null!;
     private AccessibleButton _btnFontScale = null!;
     private AccessibleButton _btnVideoQuality = null!;
     private AccessibleButton _btnMaxResults = null!;
@@ -32,13 +35,11 @@ public sealed class SettingsForm : Form
         _ytService = ytService;
         _updateService = updateService;
 
-        float scale = Math.Min(_working.GetScaleFactor(), 1.30f);
+        float scale = Math.Min(_working.GetScaleFactor(), 1.25f);
 
         Text = "Impostazioni di NovaPlay";
-        BackColor = Color.FromArgb(22, 22, 22);
-        ForeColor = Color.White;
-        Size = new Size((int)(780 * scale), (int)(660 * scale));
-        MinimumSize = new Size(680, 560);
+        Size = new Size((int)(800 * scale), (int)(700 * scale));
+        MinimumSize = new Size(700, 580);
         StartPosition = FormStartPosition.CenterParent;
 
         try
@@ -50,6 +51,7 @@ public sealed class SettingsForm : Form
         catch { }
 
         BuildUi(scale);
+        ApplyThemeLive();
         RefreshButtonLabels();
 
         Shown += (_, _) =>
@@ -57,7 +59,7 @@ public sealed class SettingsForm : Form
             _btnAutoUpdate.Focus();
             ScreenReaderAnnouncer.Announce(
                 this,
-                "Finestra Impostazioni. Usa frecce su e giù per scorrere le opzioni, Invio o Spazio per cambiare un valore.",
+                "Finestra Impostazioni. Usa frecce su e giù per scorrere le opzioni, Invio, Spazio oppure frecce sinistra e destra per cambiare un valore.",
                 interrupt: false);
         };
 
@@ -66,13 +68,12 @@ public sealed class SettingsForm : Form
 
     private void BuildUi(float scale)
     {
-        var lblHeader = new Label
+        _lblHeader = new Label
         {
             Dock = DockStyle.Top,
-            Height = (int)(52 * scale),
-            Text = "IMPOSTAZIONI NOVAPLAY  —  Usa frecce Su/Giù per scegliere, Invio o Spazio per modificare",
-            ForeColor = Color.FromArgb(255, 215, 0),
-            Font = new Font("Segoe UI", 11.5f * scale, FontStyle.Bold),
+            Height = (int)(50 * scale),
+            Text = "IMPOSTAZIONI NOVAPLAY  —  Su/Giù per scegliere, Invio o Destra/Sinistra per cambiare",
+            Font = new Font("Segoe UI", 11f * scale, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(16, 4, 16, 4)
         };
@@ -81,25 +82,27 @@ public sealed class SettingsForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 7,
+            RowCount = 8,
             Padding = new Padding(16, 4, 16, 8),
             BackColor = Color.Transparent
         };
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        for (int i = 0; i < 7; i++)
-            table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 7f));
+        for (int i = 0; i < 8; i++)
+            table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 8f));
 
-        float btnFontSize = 11.5f * scale;
+        float btnFontSize = 11f * scale;
 
         _btnAutoUpdate = CreateOptionBtn(btnFontSize, "Attiva o disattiva gli aggiornamenti automatici all'avvio di NovaPlay", 0);
-        _btnFontScale = CreateOptionBtn(btnFontSize, "Cambia la dimensione dei caratteri per facilitare la lettura", 1);
-        _btnVideoQuality = CreateOptionBtn(btnFontSize, "Scegli tra qualità video Standard 720p o Alta 1080p", 2);
-        _btnMaxResults = CreateOptionBtn(btnFontSize, "Scegli quanti risultati mostrare per ogni ricerca su YouTube", 3);
-        _btnSoundEffects = CreateOptionBtn(btnFontSize, "Attiva o disattiva i segnali acustici di conferma", 4);
-        _btnCheckAppUpdate = CreateOptionBtn(btnFontSize, "Controlla subito su GitHub se esiste una nuova versione di NovaPlay", 5);
-        _btnUpdateYtDlp = CreateOptionBtn(btnFontSize, "Aggiorna subito il motore YouTube yt-dlp", 6);
+        _btnColorTheme = CreateOptionBtn(btnFontSize, "Scegli i colori dello schermo ad alto contrasto: Bianco su Nero, Nero su Bianco, Giallo su Nero o Verde su Nero", 1);
+        _btnFontScale = CreateOptionBtn(btnFontSize, "Cambia la dimensione dei caratteri per facilitare la lettura", 2);
+        _btnVideoQuality = CreateOptionBtn(btnFontSize, "Scegli tra qualità video Standard 720p o Alta 1080p", 3);
+        _btnMaxResults = CreateOptionBtn(btnFontSize, "Scegli quanti risultati mostrare per ogni ricerca su YouTube", 4);
+        _btnSoundEffects = CreateOptionBtn(btnFontSize, "Attiva o disattiva i segnali acustici di conferma", 5);
+        _btnCheckAppUpdate = CreateOptionBtn(btnFontSize, "Controlla subito su GitHub se esiste una nuova versione di NovaPlay", 6);
+        _btnUpdateYtDlp = CreateOptionBtn(btnFontSize, "Aggiorna subito il componente interno che collega NovaPlay a YouTube", 7);
 
         _btnAutoUpdate.Click += (_, _) => ToggleAutoUpdate();
+        _btnColorTheme.Click += (_, _) => CycleColorTheme(+1);
         _btnFontScale.Click += (_, _) => CycleFontScale(+1);
         _btnVideoQuality.Click += (_, _) => ToggleVideoQuality();
         _btnMaxResults.Click += (_, _) => CycleMaxResults(+1);
@@ -108,25 +111,26 @@ public sealed class SettingsForm : Form
         _btnUpdateYtDlp.Click += async (_, _) => await UpdateYtDlpNowAsync();
 
         table.Controls.Add(_btnAutoUpdate, 0, 0);
-        table.Controls.Add(_btnFontScale, 0, 1);
-        table.Controls.Add(_btnVideoQuality, 0, 2);
-        table.Controls.Add(_btnMaxResults, 0, 3);
-        table.Controls.Add(_btnSoundEffects, 0, 4);
-        table.Controls.Add(_btnCheckAppUpdate, 0, 5);
-        table.Controls.Add(_btnUpdateYtDlp, 0, 6);
+        table.Controls.Add(_btnColorTheme, 0, 1);
+        table.Controls.Add(_btnFontScale, 0, 2);
+        table.Controls.Add(_btnVideoQuality, 0, 3);
+        table.Controls.Add(_btnMaxResults, 0, 4);
+        table.Controls.Add(_btnSoundEffects, 0, 5);
+        table.Controls.Add(_btnCheckAppUpdate, 0, 6);
+        table.Controls.Add(_btnUpdateYtDlp, 0, 7);
 
-        var bottomPanel = new TableLayoutPanel
+        var bottomTable = new TableLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = (int)(66 * scale),
+            Height = (int)(64 * scale),
             ColumnCount = 2,
             RowCount = 1,
-            Padding = new Padding(16, 8, 16, 12),
-            BackColor = Color.FromArgb(28, 28, 28)
+            Padding = new Padding(16, 8, 16, 10)
         };
-        bottomPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-        bottomPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
-        bottomPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
+        bottomTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        bottomTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
+        bottomTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
+        _bottomPanel = bottomTable;
 
         _btnSave = new AccessibleButton
         {
@@ -134,8 +138,8 @@ public sealed class SettingsForm : Form
             AccessibleName = "Salva e chiudi impostazioni",
             Dock = DockStyle.Fill,
             Margin = new Padding(0, 0, 10, 0),
-            Font = new Font("Segoe UI", 11.5f * scale, FontStyle.Bold),
-            TabIndex = 7
+            Font = new Font("Segoe UI", 11f * scale, FontStyle.Bold),
+            TabIndex = 8
         };
         _btnSave.Click += (_, _) =>
         {
@@ -148,8 +152,8 @@ public sealed class SettingsForm : Form
             Text = "ANNULLA",
             AccessibleName = "Annulla e chiudi senza salvare",
             Dock = DockStyle.Fill,
-            Font = new Font("Segoe UI", 11.5f * scale, FontStyle.Bold),
-            TabIndex = 8
+            Font = new Font("Segoe UI", 11f * scale, FontStyle.Bold),
+            TabIndex = 9
         };
         _btnCancel.Click += (_, _) =>
         {
@@ -157,16 +161,17 @@ public sealed class SettingsForm : Form
             Close();
         };
 
-        bottomPanel.Controls.Add(_btnSave, 0, 0);
-        bottomPanel.Controls.Add(_btnCancel, 1, 0);
+        bottomTable.Controls.Add(_btnSave, 0, 0);
+        bottomTable.Controls.Add(_btnCancel, 1, 0);
 
         Controls.Add(table);
-        Controls.Add(lblHeader);
-        Controls.Add(bottomPanel);
+        Controls.Add(_lblHeader);
+        Controls.Add(bottomTable);
 
         _verticalItems = new[]
         {
             _btnAutoUpdate,
+            _btnColorTheme,
             _btnFontScale,
             _btnVideoQuality,
             _btnMaxResults,
@@ -177,12 +182,25 @@ public sealed class SettingsForm : Form
         };
     }
 
+    private void ApplyThemeLive()
+    {
+        var p = _working.GetPalette();
+        BackColor = p.WindowBg;
+        ForeColor = p.TextPrimary;
+        _lblHeader.ForeColor = p.TextAccent;
+        _bottomPanel.BackColor = p.StatusBg;
+
+        foreach (var b in _verticalItems)
+            b.ApplyTheme(p);
+        _btnCancel.ApplyTheme(p);
+    }
+
     private static AccessibleButton CreateOptionBtn(float fontSize, string desc, int tabIndex)
     {
         return new AccessibleButton
         {
             Dock = DockStyle.Fill,
-            Margin = new Padding(0, 4, 0, 4),
+            Margin = new Padding(0, 3, 0, 3),
             Font = new Font("Segoe UI", fontSize, FontStyle.Bold),
             AccessibleDescription = desc,
             TabIndex = tabIndex
@@ -194,6 +212,10 @@ public sealed class SettingsForm : Form
         string autoText = _working.AutoUpdateEnabled ? "ATTIVI" : "DISATTIVATI";
         _btnAutoUpdate.Text = $"AGGIORNAMENTI AUTOMATICI ALL'AVVIO:  {autoText}";
         _btnAutoUpdate.AccessibleName = _btnAutoUpdate.Text;
+
+        string themeText = AppSettings.GetThemeLabel(_working.Theme).ToUpperInvariant();
+        _btnColorTheme.Text = $"COLORI SCHERMATA:  {themeText}";
+        _btnColorTheme.AccessibleName = _btnColorTheme.Text;
 
         string fontText = AppSettings.GetFontScaleLabel(_working.FontScale).ToUpperInvariant();
         _btnFontScale.Text = $"DIMENSIONE CARATTERI:  {fontText}";
@@ -222,6 +244,15 @@ public sealed class SettingsForm : Form
         _working.AutoUpdateEnabled = !_working.AutoUpdateEnabled;
         RefreshButtonLabels();
         ScreenReaderAnnouncer.Announce(this, _btnAutoUpdate.Text, interrupt: true);
+    }
+
+    private void CycleColorTheme(int step)
+    {
+        int next = ((int)_working.Theme + step + 4) % 4;
+        _working.Theme = (ColorTheme)next;
+        ApplyThemeLive();
+        RefreshButtonLabels();
+        ScreenReaderAnnouncer.Announce(this, _btnColorTheme.Text, interrupt: true);
     }
 
     private void CycleFontScale(int step)
@@ -392,7 +423,13 @@ public sealed class SettingsForm : Form
             return true;
         }
 
-        // Navigazione tra Salva e Annulla in basso
+        // Attivazione garantita con Invio o Spazio anche con JAWS/NVDA attivi
+        if ((keyData == Keys.Enter || keyData == Keys.Space) && ActiveControl is AccessibleButton activeBtn && activeBtn.Enabled)
+        {
+            activeBtn.PerformClick();
+            return true;
+        }
+
         if (ActiveControl == _btnSave || ActiveControl == _btnCancel)
         {
             if (keyData == Keys.Left || keyData == Keys.Right)
@@ -413,7 +450,6 @@ public sealed class SettingsForm : Form
             }
         }
 
-        // Navigazione Su/Giù tra tutte le opzioni verticali
         int vIdx = Array.IndexOf(_verticalItems, ActiveControl);
         if (vIdx >= 0)
         {
@@ -430,11 +466,11 @@ public sealed class SettingsForm : Form
                 return true;
             }
 
-            // Sinistra/Destra sulle opzioni di scelta cambia direttamente il valore
             if (keyData == Keys.Right || keyData == Keys.Left)
             {
                 int step = keyData == Keys.Right ? +1 : -1;
                 if (ActiveControl == _btnAutoUpdate) { ToggleAutoUpdate(); return true; }
+                if (ActiveControl == _btnColorTheme) { CycleColorTheme(step); return true; }
                 if (ActiveControl == _btnFontScale) { CycleFontScale(step); return true; }
                 if (ActiveControl == _btnVideoQuality) { ToggleVideoQuality(); return true; }
                 if (ActiveControl == _btnMaxResults) { CycleMaxResults(step); return true; }

@@ -9,6 +9,7 @@ public sealed class UpdateProgressForm : Form
     private readonly UpdateService _updateService;
     private readonly AppUpdateInfo _update;
     private readonly bool _soundEnabled;
+    private readonly ThemePalette _palette;
     private readonly CancellationTokenSource _cts = new();
 
     private Label _lblTitle = null!;
@@ -23,12 +24,13 @@ public sealed class UpdateProgressForm : Form
         _updateService = updateService;
         _update = update;
         _soundEnabled = settings.SoundEffectsEnabled;
+        _palette = settings.GetPalette();
 
         float scale = settings.GetScaleFactor();
 
         Text = $"Aggiornamento NovaPlay {update.Version}";
-        BackColor = Color.FromArgb(22, 22, 22);
-        ForeColor = Color.White;
+        BackColor = _palette.WindowBg;
+        ForeColor = _palette.TextPrimary;
         Size = new Size((int)(620 * Math.Min(scale, 1.25f)), (int)(260 * Math.Min(scale, 1.25f)));
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -53,6 +55,7 @@ public sealed class UpdateProgressForm : Form
         var panel = new Panel
         {
             Dock = DockStyle.Fill,
+            BackColor = _palette.WindowBg,
             Padding = new Padding(22, 18, 22, 18)
         };
 
@@ -60,7 +63,7 @@ public sealed class UpdateProgressForm : Form
         {
             Dock = DockStyle.Top,
             Height = (int)(44 * scale),
-            ForeColor = Color.FromArgb(255, 215, 0),
+            ForeColor = _palette.TextAccent,
             Font = new Font("Segoe UI", 13f * scale, FontStyle.Bold),
             Text = $"Aggiornamento NovaPlay alla versione {_update.Version} in corso...",
             TextAlign = ContentAlignment.MiddleLeft
@@ -70,7 +73,7 @@ public sealed class UpdateProgressForm : Form
         {
             Dock = DockStyle.Top,
             Height = (int)(42 * scale),
-            ForeColor = Color.White,
+            ForeColor = _palette.TextPrimary,
             Font = new Font("Segoe UI", 11f * scale, FontStyle.Regular),
             Text = "Scaricamento in corso: 0%. NovaPlay si riavvierà da solo al termine.",
             TextAlign = ContentAlignment.MiddleLeft
@@ -95,6 +98,7 @@ public sealed class UpdateProgressForm : Form
             Height = (int)(46 * scale),
             Font = new Font("Segoe UI", 11f * scale, FontStyle.Bold)
         };
+        _btnCancel.ApplyTheme(_palette);
         _btnCancel.Click += (_, _) =>
         {
             _cts.Cancel();

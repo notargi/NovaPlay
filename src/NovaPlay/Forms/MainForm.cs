@@ -9,6 +9,7 @@ public sealed class MainForm : Form
     private readonly YouTubeService _ytService = new();
     private readonly UpdateService _updateService = new();
     private AppSettings _settings;
+    private ThemePalette _palette;
     private CancellationTokenSource? _currentCts;
     private bool _isBusy;
 
@@ -16,6 +17,10 @@ public sealed class MainForm : Form
     private MenuStrip _menuStrip = null!;
     private ToolStripMenuItem _miAutoUpdate = null!;
     private ToolStripMenuItem _miSoundEffects = null!;
+    private ToolStripMenuItem _miThemeWhiteBlack = null!;
+    private ToolStripMenuItem _miThemeBlackWhite = null!;
+    private ToolStripMenuItem _miThemeYellowBlack = null!;
+    private ToolStripMenuItem _miThemeGreenBlack = null!;
     private ToolStripMenuItem _miFontNormale = null!;
     private ToolStripMenuItem _miFontGrande = null!;
     private ToolStripMenuItem _miFontMoltoGrande = null!;
@@ -24,6 +29,8 @@ public sealed class MainForm : Form
 
     // Controlli principali
     private HeaderBanner _header = null!;
+    private Panel _mainContainer = null!;
+    private Panel _searchBoxBorder = null!;
     private TableLayoutPanel _row1Panel = null!;
     private TableLayoutPanel _row2Panel = null!;
     private Panel _statusPanel = null!;
@@ -51,10 +58,11 @@ public sealed class MainForm : Form
     public MainForm()
     {
         _settings = SettingsService.Load();
+        _palette = _settings.GetPalette();
 
         Text = "NovaPlay";
-        BackColor = Color.FromArgb(24, 24, 24);
-        ForeColor = Color.White;
+        BackColor = _palette.WindowBg;
+        ForeColor = _palette.TextPrimary;
         Size = new Size(1220, 730);
         MinimumSize = new Size(1020, 620);
         StartPosition = FormStartPosition.CenterScreen;
@@ -96,9 +104,6 @@ public sealed class MainForm : Form
         _menuStrip = new MenuStrip
         {
             Dock = DockStyle.Top,
-            BackColor = Color.FromArgb(34, 34, 34),
-            ForeColor = Color.White,
-            Renderer = new DarkMenuRenderer(),
             Padding = new Padding(8, 3, 8, 3),
             AccessibleName = "Barra dei menu principale"
         };
@@ -137,6 +142,13 @@ public sealed class MainForm : Form
             SetStatusAndAnnounce($"Segnali acustici {stato}.", interrupt: true);
         };
 
+        var mColors = new ToolStripMenuItem("Colori schermata");
+        _miThemeWhiteBlack = new ToolStripMenuItem("Bianco su Nero (Predefinito)", null, (_, _) => SetColorTheme(ColorTheme.BiancoSuNero));
+        _miThemeBlackWhite = new ToolStripMenuItem("Nero su Bianco", null, (_, _) => SetColorTheme(ColorTheme.NeroSuBianco));
+        _miThemeYellowBlack = new ToolStripMenuItem("Giallo su Nero", null, (_, _) => SetColorTheme(ColorTheme.GialloSuNero));
+        _miThemeGreenBlack = new ToolStripMenuItem("Verde su Nero", null, (_, _) => SetColorTheme(ColorTheme.VerdeSuNero));
+        mColors.DropDownItems.AddRange(new ToolStripItem[] { _miThemeWhiteBlack, _miThemeBlackWhite, _miThemeYellowBlack, _miThemeGreenBlack });
+
         var mFont = new ToolStripMenuItem("Dimensione caratteri");
         _miFontNormale = new ToolStripMenuItem("Normale", null, (_, _) => SetFontScale(FontScaleLevel.Normale));
         _miFontGrande = new ToolStripMenuItem("Grande", null, (_, _) => SetFontScale(FontScaleLevel.Grande));
@@ -155,6 +167,7 @@ public sealed class MainForm : Form
             _miAutoUpdate,
             _miSoundEffects,
             new ToolStripSeparator(),
+            mColors,
             mFont,
             mQuality
         });
@@ -183,10 +196,9 @@ public sealed class MainForm : Form
     {
         _header = new HeaderBanner();
 
-        var mainContainer = new Panel
+        _mainContainer = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(24, 24, 24),
             Padding = new Padding(16, 10, 16, 10)
         };
 
@@ -211,7 +223,6 @@ public sealed class MainForm : Form
         _lblSearch = new Label
         {
             Text = "CERCA SU YOUTUBE",
-            ForeColor = Color.White,
             BackColor = Color.Transparent,
             AutoSize = false,
             Dock = DockStyle.Fill,
@@ -219,29 +230,26 @@ public sealed class MainForm : Form
             Margin = new Padding(0, 0, 4, 0)
         };
 
-        var searchBoxBorder = new Panel
+        _searchBoxBorder = new Panel
         {
             Size = new Size(200, 38),
             Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            Padding = new Padding(6, 7, 6, 4),
+            Padding = new Padding(4, 5, 4, 4),
             Margin = new Padding(4, 4, 8, 4)
         };
 
         _txtSearch = new TextBox
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            ForeColor = Color.Black,
             BorderStyle = BorderStyle.None,
             TabIndex = 0,
             AccessibleName = "Cerca su YouTube",
-            AccessibleDescription = "Scrivi il titolo del brano o del video da cercare e premi Invio"
+            AccessibleDescription = "Scrivi il titolo del brano o del video e premi Invio, oppure Freccia Destra a fine testo per i pulsanti Cerca, Annulla, Impostazioni e Guida"
         };
         _txtSearch.TextChanged += (_, _) => UpdateButtonsState();
-        _txtSearch.GotFocus += (_, _) => searchBoxBorder.BackColor = Color.FromArgb(255, 215, 0);
-        _txtSearch.LostFocus += (_, _) => searchBoxBorder.BackColor = Color.White;
-        searchBoxBorder.Controls.Add(_txtSearch);
+        _txtSearch.GotFocus += (_, _) => _searchBoxBorder.BackColor = _palette.InputFocusBorder;
+        _txtSearch.LostFocus += (_, _) => _searchBoxBorder.BackColor = _palette.InputBorder;
+        _searchBoxBorder.Controls.Add(_txtSearch);
 
         _btnSearch = new AccessibleButton
         {
@@ -288,7 +296,7 @@ public sealed class MainForm : Form
         _btnGuide.Click += (_, _) => OpenGuide();
 
         _row1Panel.Controls.Add(_lblSearch, 0, 0);
-        _row1Panel.Controls.Add(searchBoxBorder, 1, 0);
+        _row1Panel.Controls.Add(_searchBoxBorder, 1, 0);
         _row1Panel.Controls.Add(_btnSearch, 2, 0);
         _row1Panel.Controls.Add(_btnCancel, 3, 0);
         _row1Panel.Controls.Add(_btnSettings, 4, 0);
@@ -340,8 +348,6 @@ public sealed class MainForm : Form
         _lstResults = new ListBox
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(18, 18, 18),
-            ForeColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
             DrawMode = DrawMode.OwnerDrawFixed,
             ItemHeight = 44,
@@ -365,7 +371,6 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Bottom,
             Height = 44,
-            BackColor = Color.FromArgb(30, 30, 30),
             Padding = new Padding(10, 6, 10, 6)
         };
 
@@ -382,7 +387,6 @@ public sealed class MainForm : Form
         _lblStatus = new Label
         {
             Dock = DockStyle.Fill,
-            ForeColor = Color.FromArgb(240, 240, 240),
             TextAlign = ContentAlignment.MiddleLeft,
             Text = "Pronto. Scrivi cosa cercare su YouTube e premi Invio, oppure usa le frecce.",
             AccessibleName = "Barra di stato"
@@ -391,13 +395,12 @@ public sealed class MainForm : Form
         _statusPanel.Controls.Add(_lblStatus);
         _statusPanel.Controls.Add(_progressBar);
 
-        mainContainer.Controls.Add(resultsPanel);
-        mainContainer.Controls.Add(_row2Panel);
-        mainContainer.Controls.Add(_row1Panel);
-        mainContainer.Controls.Add(_statusPanel);
+        _mainContainer.Controls.Add(resultsPanel);
+        _mainContainer.Controls.Add(_row2Panel);
+        _mainContainer.Controls.Add(_row1Panel);
+        _mainContainer.Controls.Add(_statusPanel);
 
-        // Ordine di aggiunta Docking: Fill prima, poi Top dal basso verso l'alto (Header sotto MenuStrip)
-        Controls.Add(mainContainer);
+        Controls.Add(_mainContainer);
         Controls.Add(_header);
         Controls.Add(_menuStrip);
 
@@ -420,28 +423,53 @@ public sealed class MainForm : Form
 
     private void ApplySettingsToUi()
     {
+        _palette = _settings.GetPalette();
         float scale = _settings.GetScaleFactor();
 
+        // Colori tema
+        BackColor = _palette.WindowBg;
+        ForeColor = _palette.TextPrimary;
+        _mainContainer.BackColor = _palette.WindowBg;
+
+        _menuStrip.BackColor = _palette.MenuBg;
+        _menuStrip.ForeColor = _palette.MenuText;
+        _menuStrip.Renderer = new DarkMenuRenderer(_palette);
         _menuStrip.Font = new Font("Segoe UI", 10.5f * Math.Min(scale, 1.25f), FontStyle.Regular);
+
+        _header.ApplyTheme(_palette);
+
+        _lblSearch.ForeColor = _palette.TextPrimary;
         _lblSearch.Font = new Font("Segoe UI", 12f * scale, FontStyle.Regular);
+
+        _txtSearch.BackColor = _palette.InputBg;
+        _txtSearch.ForeColor = _palette.InputText;
         _txtSearch.Font = new Font("Segoe UI", 13f * scale, FontStyle.Bold);
+        _searchBoxBorder.BackColor = _txtSearch.Focused ? _palette.InputFocusBorder : _palette.InputBorder;
 
         var r1BtnFont = new Font("Segoe UI", 11f * scale, FontStyle.Regular);
-        _btnSearch.Font = r1BtnFont;
-        _btnCancel.Font = r1BtnFont;
-        _btnSettings.Font = r1BtnFont;
-        _btnGuide.Font = r1BtnFont;
+        foreach (var btn in new[] { _btnSearch, _btnCancel, _btnSettings, _btnGuide })
+        {
+            btn.Font = r1BtnFont;
+            btn.ApplyTheme(_palette);
+        }
 
         var r2BtnFont = new Font("Segoe UI", 11.5f * scale, FontStyle.Regular);
         foreach (var btn in _row2Buttons)
+        {
             btn.Font = r2BtnFont;
+            btn.ApplyTheme(_palette);
+        }
 
+        _lstResults.BackColor = _palette.SurfaceBg;
+        _lstResults.ForeColor = _palette.TextPrimary;
         _lstResults.Font = new Font("Segoe UI", 12.5f * scale, FontStyle.Regular);
         _lstResults.ItemHeight = (int)Math.Round(44 * scale);
 
+        _statusPanel.BackColor = _palette.StatusBg;
+        _lblStatus.ForeColor = _palette.StatusText;
         _lblStatus.Font = new Font("Segoe UI", 10.5f * scale, FontStyle.Bold);
 
-        // Adatta le altezze e le larghezze colonne in base alla scala font (nessun testo tagliato con ZoomText o font grandi!)
+        // Dimensioni adattive per scala caratteri
         _row1Panel.Height = (int)Math.Round(52 * scale);
         _row1Panel.ColumnStyles[0].Width = (int)Math.Round(198 * scale);
         _row1Panel.ColumnStyles[2].Width = (int)Math.Round(102 * scale);
@@ -460,11 +488,26 @@ public sealed class MainForm : Form
     {
         _miAutoUpdate.Checked = _settings.AutoUpdateEnabled;
         _miSoundEffects.Checked = _settings.SoundEffectsEnabled;
+
+        _miThemeWhiteBlack.Checked = _settings.Theme == ColorTheme.BiancoSuNero;
+        _miThemeBlackWhite.Checked = _settings.Theme == ColorTheme.NeroSuBianco;
+        _miThemeYellowBlack.Checked = _settings.Theme == ColorTheme.GialloSuNero;
+        _miThemeGreenBlack.Checked = _settings.Theme == ColorTheme.VerdeSuNero;
+
         _miFontNormale.Checked = _settings.FontScale == FontScaleLevel.Normale;
         _miFontGrande.Checked = _settings.FontScale == FontScaleLevel.Grande;
         _miFontMoltoGrande.Checked = _settings.FontScale == FontScaleLevel.MoltoGrande;
+
         _miQuality720.Checked = _settings.VideoQuality == VideoQualityPreference.Standard720p;
         _miQuality1080.Checked = _settings.VideoQuality == VideoQualityPreference.Alta1080p;
+    }
+
+    private void SetColorTheme(ColorTheme theme)
+    {
+        _settings.Theme = theme;
+        SettingsService.Save(_settings);
+        ApplySettingsToUi();
+        SetStatusAndAnnounce($"Colori schermata impostati su {AppSettings.GetThemeLabel(theme)}.", interrupt: true);
     }
 
     private void SetFontScale(FontScaleLevel level)
@@ -491,23 +534,33 @@ public sealed class MainForm : Form
         bool isSelected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
         bool hasFocus = _lstResults.Focused;
 
-        Color bgColor = isSelected
-            ? (hasFocus ? Color.FromArgb(0, 84, 158) : Color.FromArgb(42, 66, 92))
-            : (e.Index % 2 == 0 ? Color.FromArgb(20, 20, 20) : Color.FromArgb(27, 27, 27));
+        Color bgColor;
+        Color textColor;
+
+        if (isSelected)
+        {
+            bgColor = hasFocus ? _palette.ListSelectedFocusBg : _palette.ListSelectedUnfocusedBg;
+            textColor = hasFocus ? _palette.ListSelectedFocusText : _palette.ListSelectedUnfocusedText;
+        }
+        else
+        {
+            bgColor = e.Index % 2 == 0 ? _palette.SurfaceBg : _palette.SurfaceAltBg;
+            textColor = _palette.TextPrimary;
+        }
 
         using (var bgBrush = new SolidBrush(bgColor))
         {
             e.Graphics.FillRectangle(bgBrush, e.Bounds);
         }
 
-        using (var sepPen = new Pen(Color.FromArgb(45, 45, 45), 1f))
+        using (var sepPen = new Pen(_palette.ListSeparator, 1f))
         {
             e.Graphics.DrawLine(sepPen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
         }
 
         if (isSelected && hasFocus)
         {
-            using var focusPen = new Pen(Color.FromArgb(255, 215, 0), 2.5f);
+            using var focusPen = new Pen(_palette.ListSelectedFocusBorder, 2.5f);
             e.Graphics.DrawRectangle(
                 focusPen,
                 e.Bounds.Left + 1,
@@ -518,7 +571,6 @@ public sealed class MainForm : Form
 
         string text = $"{e.Index + 1}.  {_lstResults.Items[e.Index]}";
         var textRect = new Rectangle(e.Bounds.Left + 12, e.Bounds.Top, e.Bounds.Width - 24, e.Bounds.Height);
-        Color textColor = Color.White;
 
         using var itemFont = new Font(
             _lstResults.Font.FontFamily,
@@ -928,7 +980,6 @@ public sealed class MainForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        // Lascia lavorare nativamente le frecce di Windows quando l'utente ha aperto la barra dei menu con Alt
         if (IsTopMenuOpen())
             return base.ProcessCmdKey(ref msg, keyData);
 
@@ -981,12 +1032,30 @@ public sealed class MainForm : Form
 
         Control? active = ActiveControl;
 
+        // Attivazione garantita con Invio o Spazio su TUTTI i pulsanti (compatibilita piena JAWS / NVDA)
+        if ((keyData == Keys.Enter || keyData == Keys.Space) && active is AccessibleButton focusedBtn && focusedBtn.Enabled)
+        {
+            focusedBtn.PerformClick();
+            return true;
+        }
+
+        // 1. Casella di ricerca:
+        //    - Invio -> cerca
+        //    - Freccia Destra quando il cursore e' alla fine del testo -> passa ai pulsanti CERCA, ANNULLA, IMPOSTAZIONI, GUIDA!
+        //    - Freccia Giu -> scende alla riga azioni
         if (active == _txtSearch)
         {
             if (keyData == Keys.Enter)
             {
                 if (_btnSearch.Enabled)
                     _ = StartSearchAsync();
+                else
+                    SetStatusAndAnnounce("Scrivi prima qualcosa da cercare su YouTube.", interrupt: true);
+                return true;
+            }
+            if (keyData == Keys.Right && _txtSearch.SelectionLength == 0 && _txtSearch.SelectionStart >= _txtSearch.TextLength)
+            {
+                FocusFirstEnabledRow1Button();
                 return true;
             }
             if (keyData == Keys.Down)
@@ -997,17 +1066,28 @@ public sealed class MainForm : Form
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        // 2. Pulsanti Riga 1 (CERCA, ANNULLA, IMPOSTAZIONI, GUIDA)
         int r1Idx = Array.IndexOf(_row1Controls, active);
         if (r1Idx > 0)
         {
             if (keyData == Keys.Right)
             {
                 MoveHorizontal(_row1Controls, r1Idx, +1);
+                if (ActiveControl == _txtSearch)
+                {
+                    _txtSearch.SelectionStart = _txtSearch.TextLength;
+                    _txtSearch.SelectionLength = 0;
+                }
                 return true;
             }
             if (keyData == Keys.Left)
             {
                 MoveHorizontal(_row1Controls, r1Idx, -1);
+                if (ActiveControl == _txtSearch)
+                {
+                    _txtSearch.SelectionStart = _txtSearch.TextLength;
+                    _txtSearch.SelectionLength = 0;
+                }
                 return true;
             }
             if (keyData == Keys.Down)
@@ -1017,6 +1097,7 @@ public sealed class MainForm : Form
             }
         }
 
+        // 3. Pulsanti Riga 2 (ANTEPRIMA, SCARICA AUDIO, SCARICA VIDEO, APRI CARTELLA MUSICA, APRI CARTELLA VIDEO)
         int r2Idx = Array.IndexOf(_row2Buttons, active);
         if (r2Idx >= 0)
         {
@@ -1032,7 +1113,21 @@ public sealed class MainForm : Form
             }
             if (keyData == Keys.Up)
             {
-                _txtSearch.Focus();
+                // Dai pulsanti a destra (APRI CARTELLA MUSICA / VIDEO) salendo con Su si raggiunge direttamente CERCA / IMPOSTAZIONI!
+                if (r2Idx == 3)
+                {
+                    FocusFirstEnabledRow1Button();
+                }
+                else if (r2Idx == 4)
+                {
+                    if (_btnSettings.Enabled) _btnSettings.Focus();
+                    else if (_btnGuide.Enabled) _btnGuide.Focus();
+                    else _txtSearch.Focus();
+                }
+                else
+                {
+                    _txtSearch.Focus();
+                }
                 return true;
             }
             if (keyData == Keys.Down)
@@ -1042,6 +1137,7 @@ public sealed class MainForm : Form
             }
         }
 
+        // 4. Lista risultati
         if (active == _lstResults)
         {
             if (keyData == Keys.Right || keyData == Keys.Enter)
@@ -1065,6 +1161,18 @@ public sealed class MainForm : Form
         }
 
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    private void FocusFirstEnabledRow1Button()
+    {
+        for (int i = 1; i < _row1Controls.Length; i++)
+        {
+            if (_row1Controls[i].Enabled && _row1Controls[i].Visible)
+            {
+                _row1Controls[i].Focus();
+                return;
+            }
+        }
     }
 
     private void MoveHorizontal(Control[] group, int currentIdx, int step)
@@ -1117,7 +1225,6 @@ public sealed class MainForm : Form
             await Task.Delay(1500);
             if (IsDisposed) return;
 
-            // Se offline all'avvio, non mostra errori fastidiosi: l'app resta subito utilizzabile
             using var netCts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
             if (!await NetworkService.HasInternetConnectionAsync(netCts.Token))
                 return;
@@ -1139,8 +1246,8 @@ public sealed class MainForm : Form
                 }
             }
 
-            // 2. Aggiornamento silenzioso settimanale del motore yt-dlp in background
-            if (!IsDisposed && !_isBusy && _ytService.IsYtDlpAvailable() && _updateService.ShouldAutoUpdateYtDlp(intervalDays: 7))
+            // 2. Aggiornamento silenzioso automatico ogni 2 giorni del motore yt-dlp per massima stabilita con YouTube
+            if (!IsDisposed && !_isBusy && _ytService.IsYtDlpAvailable() && _updateService.ShouldAutoUpdateYtDlp(intervalDays: 2))
             {
                 try
                 {

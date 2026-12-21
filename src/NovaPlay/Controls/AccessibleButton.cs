@@ -1,26 +1,37 @@
 ﻿using System.Drawing.Drawing2D;
+using NovaPlay.Models;
 
 namespace NovaPlay.Controls;
 
 /// <summary>
-/// Pulsante nativo WinForms (100% compatibile JAWS, NVDA e ZoomText) con alto contrasto
-/// e bordo giallo oro evidente quando riceve il focus da tastiera.
+/// Pulsante nativo WinForms (100% compatibile JAWS, NVDA e ZoomText) con supporto completo
+/// ai temi ad alto contrasto e focus ben visibile da tastiera.
 /// </summary>
 public sealed class AccessibleButton : Button
 {
     private bool _isHovered;
     private bool _isPressed;
+    private ThemePalette _palette = ThemePalette.FromTheme(ColorTheme.BiancoSuNero);
 
     public AccessibleButton()
     {
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
-        BackColor = Color.FromArgb(24, 24, 24);
-        ForeColor = Color.White;
+        BackColor = _palette.ButtonBg;
+        ForeColor = _palette.ButtonText;
         Font = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Point);
         Cursor = Cursors.Hand;
         UseVisualStyleBackColor = false;
+        AccessibleRole = AccessibleRole.PushButton;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+    }
+
+    public void ApplyTheme(ThemePalette palette)
+    {
+        _palette = palette;
+        BackColor = palette.ButtonBg;
+        ForeColor = palette.ButtonText;
+        Invalidate();
     }
 
     protected override void OnMouseEnter(EventArgs e)
@@ -85,37 +96,37 @@ public sealed class AccessibleButton : Button
 
         if (!Enabled)
         {
-            fillColor = Color.FromArgb(26, 26, 26);
-            borderColor = Color.FromArgb(145, 145, 145);
-            textColor = Color.FromArgb(120, 120, 120);
+            fillColor = _palette.ButtonDisabledBg;
+            borderColor = _palette.ButtonDisabledBorder;
+            textColor = _palette.ButtonDisabledText;
             borderWidth = 1.6f;
         }
         else if (Focused)
         {
-            fillColor = _isPressed ? Color.FromArgb(24, 72, 120) : Color.FromArgb(20, 52, 86);
-            borderColor = Color.FromArgb(255, 215, 0);
-            textColor = Color.White;
+            fillColor = _isPressed ? _palette.ButtonPressedBg : _palette.ButtonFocusBg;
+            borderColor = _palette.ButtonFocusBorder;
+            textColor = _palette.ButtonFocusText;
             borderWidth = 3.2f;
         }
         else if (_isPressed)
         {
-            fillColor = Color.FromArgb(62, 62, 62);
-            borderColor = Color.White;
-            textColor = Color.White;
+            fillColor = _palette.ButtonPressedBg;
+            borderColor = _palette.ButtonBorder;
+            textColor = _palette.ButtonText;
             borderWidth = 2.0f;
         }
         else if (_isHovered)
         {
-            fillColor = Color.FromArgb(44, 44, 44);
-            borderColor = Color.White;
-            textColor = Color.White;
+            fillColor = _palette.ButtonHoverBg;
+            borderColor = _palette.ButtonBorder;
+            textColor = _palette.ButtonText;
             borderWidth = 2.0f;
         }
         else
         {
-            fillColor = Color.FromArgb(22, 22, 22);
-            borderColor = Color.FromArgb(235, 235, 235);
-            textColor = Color.White;
+            fillColor = _palette.ButtonBg;
+            borderColor = _palette.ButtonBorder;
+            textColor = _palette.ButtonText;
             borderWidth = 1.8f;
         }
 
