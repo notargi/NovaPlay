@@ -14,9 +14,8 @@ public static class AppConfig
 
     public static string AppVersion { get; } = ReadAppVersion();
 
-    public static bool IsGitHubConfigured =>
-        !string.IsNullOrWhiteSpace(GitHubOwner) &&
-        !GitHubOwner.Equals("notargi", StringComparison.OrdinalIgnoreCase);
+  public static bool IsGitHubConfigured =>
+        !string.IsNullOrWhiteSpace(GitHubOwner);
 
     private static string ReadAppVersion()
     {
