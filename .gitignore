@@ -1,0 +1,17 @@
+# Build & compilazione .NET
+bin/
+obj/
+publish/
+Output/
+
+# Motori esterni pesanti (scaricati localmente con 01_SCARICA_MOTORI.bat)
+Tools/
+
+# File IDE / editor locali
+.vs/
+.vscode/
+*.user
+*.suo
+*.cache
+Thumbs.db
+Desktop.ini

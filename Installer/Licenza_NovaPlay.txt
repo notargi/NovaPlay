@@ -1,0 +1,33 @@
+﻿CONTRATTO DI LICENZA PER L'UTENTE FINALE (EULA)
+NovaPlay — NovAusili Tecnologie Assistive
+
+AVVISO PER L'UTENTE:
+Per favore, leggilo attentamente. Installando o utilizzando tutto o parte del Software
+accetti tutti i termini e le condizioni del presente Contratto. Se non sei d'accordo,
+non installare né utilizzare questo software.
+
+1. DEFINIZIONI
+Quando utilizzati nel presente Accordo, i seguenti termini hanno il significato indicato:
+"Licenziante" indica NovAusili — Tecnologie Assistive (Udica srl).
+"Software" indica il programma NovaPlay e i relativi componenti accessori forniti nel pacchetto.
+
+2. CONCESSIONE DI LICENZA
+Il Licenziante concede all'utente una licenza d'uso non esclusiva e non trasferibile per
+installare e utilizzare il Software su personal computer con sistema operativo Windows.
+
+3. USO DEI CONTENUTI E DIRITTO D'AUTORE
+NovaPlay è uno strumento software semplificato e accessibile progettato per facilitare la
+ricerca e la fruizione di contenuti multimediali pubblici. L'utente è l'unico responsabile
+dell'uso del Software e si impegna a scaricare e utilizzare esclusivamente contenuti di cui
+detiene i diritti, liberi da copyright o consentiti dalla legge vigente.
+
+4. COMPONENTI DI TERZE PARTI
+Il pacchetto integra componenti open source distribuiti secondo le rispettive licenze:
+- LibVLC / LibVLCSharp (LGPL v2.1+)
+- FFmpeg (LGPL / GPL)
+- yt-dlp (Unlicense)
+- Deno (MIT)
+
+5. LIMITAZIONE DI RESPONSABILITÀ
+Il Software è fornito "così com'è". Il Licenziante non è responsabile per eventuali
+interruzioni del servizio derivanti da modifiche esterne alle piattaforme online.
